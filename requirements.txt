@@ -1,0 +1,36 @@
+# 核心依赖
+# ====
+
+# 向量数据库
+faiss-cpu>=1.7.4
+# faiss-gpu>=1.7.4  # 如需 GPU 加速，取消注释此行并注释上面一行
+
+# 检索与分词
+rank-bm25>=0.2.2
+jieba>=0.42.1
+numpy>=1.24.0
+
+# 文档处理
+opendataloader-pdf  # OpenDataLoader PDF 解析
+PyPDF2>=3.0.0
+pdfplumber>=0.10.0
+
+# LLM 与 Embedding
+zhipuai>=2.0.0
+openai>=1.0.0  # 用于 Embedding API 兼容接口
+
+# 数据处理
+pandas>=2.0.0
+pydantic>=2.0.0
+
+# CLI 工具
+click>=8.1.0
+rich>=13.0.0
+
+# 测试
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# 工具
+tqdm>=4.65.0
+python-dotenv>=1.0.0

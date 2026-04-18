@@ -110,12 +110,19 @@ class FaissStore:
         根据 ID 获取元数据
 
         Args:
-            ids: FAISS 索引 ID 列表
+            ids: FAISS 索引 ID 列表（对应 metadata 列表的索引）
 
         Returns:
-            元数据列表
+            元数据列表（长度与 ids 相同，无效 ID 返回空字典）
         """
-        return [self.metadata[i] for i in ids if 0 <= i < len(self.metadata)]
+        result = []
+        for i in ids:
+            if 0 <= i < len(self.metadata):
+                result.append(self.metadata[i])
+            else:
+                # 返回空字典保持长度一致，调用方可检测缺失
+                result.append({})
+        return result
 
     def save(self) -> None:
         """保存索引和元数据"""

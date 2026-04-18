@@ -94,49 +94,58 @@ class HybridRetriever:
         return sorted_results
 
     def retrieve(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
-        """混合检索"""
+        """
+        混合检索
+
+        Returns:
+            每个结果包含:
+            - doc_id: 文档 ID
+            - text: 文本内容
+            - source: 来源文件
+            - page: 页码
+            - element_type: 元素类型
+            - retrieval_score: 原始 RRF 分数
+            - display_score: 归一化后的展示分数 (0-1)
+        """
         bm25_results = self._bm25_search(query)
         vector_results = self._vector_search(query)
         merged_results = self._rrf_merge(bm25_results, vector_results, k=self.rrf_k)
 
-        # 🔥 修复 P0 Bug：严禁使用 zip 隐式对齐，必须基于 ID 显式匹配
-        results = []
+        # 取前 top_k 个结果
+        top_results = merged_results[:top_k]
+        top_ids = [doc_id for doc_id, _ in top_results]
 
-        # 获取所有需要的元数据，构建 ID -> metadata 映射
-        top_ids = [doc_id for doc_id, _ in merged_results[:top_k]]
-
-        # 获取元数据字典（如果 get_metadata 返回 List，需要转换）
+        # 获取元数据（FAISS 返回的 ID 直接对应 metadata 列表的索引）
         metadata_list = self.faiss_store.get_metadata(top_ids)
 
-        # 检查 get_metadata 的返回类型并处理
-        if isinstance(metadata_list, dict):
-            # 最安全的情况：{doc_id: metadata}
-            for doc_id, rrf_score in merged_results[:top_k]:
-                meta = metadata_list.get(doc_id, {})
-                results.append({
-                    **meta,
-                    "doc_id": doc_id,
-                    "retrieval_score": round(rrf_score, 4)
-                })
-        elif isinstance(metadata_list, list):
-            # List 格式：需要通过 ID 显式匹配
-            # 构建 id -> metadata 映射
-            meta_dict = {}
-            for meta in metadata_list:
-                if "id" in meta:
-                    meta_dict[meta["id"]] = meta
+        # 计算归一化分数（用于展示）
+        scores = [score for _, score in top_results]
+        max_score = max(scores) if scores else 1.0
+        min_score = min(scores) if scores else 0.0
 
-            # 按原始 ID 顺序获取元数据
-            for doc_id, rrf_score in merged_results[:top_k]:
-                meta = meta_dict.get(doc_id, {})
-                results.append({
-                    **meta,
-                    "doc_id": doc_id,
-                    "retrieval_score": round(rrf_score, 4)
-                })
+        results = []
+        for idx, (doc_id, rrf_score) in enumerate(top_results):
+            # 元数据列表按相同顺序返回，直接用索引获取
+            meta = metadata_list[idx] if idx < len(metadata_list) else {}
 
-                # 检测缺失的元数据
-                if not meta:
-                    print(f"Warning: 元数据缺失! doc_id={doc_id}")
+            # 检查元数据是否有效
+            if not meta.get("text"):
+                print(f"Warning: 元数据无效! doc_id={doc_id}, meta={meta}")
+
+            # 归一化分数到 0-1
+            if max_score > min_score:
+                norm_score = (rrf_score - min_score) / (max_score - min_score)
+            else:
+                norm_score = 1.0
+
+            results.append({
+                "doc_id": doc_id,
+                "text": meta.get("text", ""),
+                "source": meta.get("source", "未知"),
+                "page": meta.get("page", 0),
+                "element_type": meta.get("element_type", "text"),
+                "retrieval_score": round(rrf_score, 4),
+                "display_score": round(norm_score, 2),
+            })
 
         return results

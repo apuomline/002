@@ -149,7 +149,7 @@ class QASystem:
         显示检索结果
 
         Args:
-            context: 检索结果列表
+            context: 检索结果列表（扁平化结构）
         """
         if not context:
             return
@@ -162,15 +162,16 @@ class QASystem:
         table.add_column("相关度", style="green")
 
         for i, item in enumerate(context[:5], 1):
-            source = item.get("metadata", {}).get("source", "")
-            page = item.get("metadata", {}).get("page", "")
-            element_type = item.get("metadata", {}).get("type", "text")
-            score = item.get("retrieval_score", 0)
+            # 新结构：扁平化字段
+            source = item.get("source", "未知")
+            page = item.get("page", 0)
+            element_type = item.get("element_type", "text")
+            score = item.get("display_score", item.get("retrieval_score", 0))
 
             # 简化来源显示
-            source_short = Path(source).name if source else "未知"
+            source_short = Path(source).name if source and source != "未知" else "未知"
 
-            table.add_row(str(i), source_short, str(page), element_type, f"{score:.3f}")
+            table.add_row(str(i), source_short, str(page), element_type, f"{score:.2%}")
 
         console.print(table)
 

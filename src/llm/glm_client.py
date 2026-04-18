@@ -146,7 +146,7 @@ class GLMClient:
         构建上下文文本
 
         Args:
-            context: 检索到的上下文列表
+            context: 检索到的上下文列表（扁平化结构）
             max_contexts: 最大上下文数量
 
         Returns:
@@ -157,12 +157,13 @@ class GLMClient:
 
         parts = []
         for i, item in enumerate(context[:max_contexts], 1):
+            # 新结构：扁平化字段
             text = item.get("text", "")
-            source = item.get("metadata", {}).get("source", "")
-            page = item.get("metadata", {}).get("page", "")
-            score = item.get("retrieval_score", 0)
+            source = item.get("source", "")
+            page = item.get("page", 0)
+            score = item.get("display_score", item.get("retrieval_score", 0))
 
-            part = f"[文档 {i}] (相关度: {score:.3f})\n"
+            part = f"[文档 {i}] (相关度: {score:.2%})\n"
             if source:
                 part += f"来源：{source}"
                 if page:
